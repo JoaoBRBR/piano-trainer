@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Renderer, Stave, StaveConnector } from 'vexflow'
+  import { app } from './input.svelte'
   import { keyName } from './music'
   import type { Bar } from './reading'
   import ScoreChunk, { BEAT, CHUNK_BARS, HEIGHT, LEAD } from './ScoreChunk.svelte'
@@ -19,7 +20,7 @@
   let headerWidth = $state(80)
   let screenHeight = $state(window.innerHeight)
   // As large as fits while leaving room for the controls and the keyboard.
-  const scale = $derived(Math.max(0.8, Math.min(1.5, width / 700, (screenHeight - 480) / HEIGHT)))
+  const scale = $derived(Math.max(0.8, Math.min(1.8, width / 700, (screenHeight - (app.running ? 180 : 480)) / HEIGHT)))
 
   // Only the chunks around the play line are drawn, so endless mode stays light.
   const chunks = $derived.by(() => {

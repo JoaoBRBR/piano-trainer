@@ -12,6 +12,8 @@ export const held = new SvelteSet<number>()
 export const app = $state({
   midi: { state: 'ready', devices: [] } as MidiStatus,
   saveError: false,
+  /** True during an exercise, when everything but the music is put away. */
+  running: false,
 })
 
 const listeners = new Set<Listener>()

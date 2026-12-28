@@ -1,4 +1,4 @@
-import { keyAlter, LETTERS, pick, pitch, type Clef, type Pitch, type Random } from './music'
+import { keyAlter, label, LETTERS, pick, pickWeighted, pitch, type Clef, type Pitch, type Random } from './music'
 
 export type ClefChoice = Clef | 'both'
 export type Duration = 'w' | 'h' | 'q'
@@ -93,6 +93,8 @@ export interface PhraseOptions {
   bars?: number
   /** Bar the phrase continues from, so the hands don't jump. */
   after?: Bar
+  /** How much to favour a note, such as "E4 treble". */
+  weight?: (item: string) => number
 }
 
 export function makePhrase(o: PhraseOptions, random: Random = Math.random): Bar[] {
@@ -114,7 +116,8 @@ export function makePhrase(o: PhraseOptions, random: Random = Math.random): Bar[
         const options = hand.notes
           .map((_, i) => i)
           .filter((i) => hand.at < 0 || (i !== hand.at && Math.abs(i - hand.at) <= hand.rule.leap))
-        hand.at = options.length ? pick(options, random) : 0
+        const weight = (i: number) => o.weight?.(`${label(hand.notes[i])} ${hand.clef}`) ?? 1
+        hand.at = options.length ? pickWeighted(options, weight, random) : 0
         return { duration, notes: [hand.notes[hand.at]] }
       })
     }

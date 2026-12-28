@@ -48,7 +48,10 @@
   function voice(clef: Clef) {
     const all = bars.length ? bars : [{}]
     const tickables = all.flatMap((bar: StaffBar, i) => {
-      const events = bar[clef]?.length ? bar[clef]! : [{ duration: 'w' as const, notes: [] }]
+      // An empty hand keeps the other hand's rhythm, so the bar lines stay aligned.
+      const other = bar[clef === 'treble' ? 'bass' : 'treble']
+      const silent = (other?.length ? other : [{ duration: 'w' as const }]).map((e) => ({ duration: e.duration, notes: [] }))
+      const events: StaffEvent[] = bar[clef]?.length ? bar[clef]! : silent
       const own = events.map((e) => tickable(clef, e))
       return i ? [new BarNote(), ...own] : own
     })

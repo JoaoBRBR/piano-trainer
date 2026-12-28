@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import ChordsMode from './lib/ChordsMode.svelte'
+  import Coach from './lib/Coach.svelte'
   import FreePlay from './lib/FreePlay.svelte'
   import { app, connect, emit, held, listen, loadSettings, saveSettings } from './lib/input.svelte'
   import Keyboard from './lib/Keyboard.svelte'
@@ -19,13 +20,16 @@
     { id: 'progress', name: 'Progress', sign: '𝄇', text: 'See what to practise next.' },
   ] as const
 
-  let view = $state<(typeof VIEWS)[number]['id'] | 'home'>('home')
+  let view = $state<(typeof VIEWS)[number]['id'] | 'home' | 'advanced'>('home')
   const current = $derived(VIEWS.find((v) => v.id === view))
   const needsKeys = $derived(['reading', 'scales', 'chords', 'play'].includes(view))
 
   let range = $state(loadSettings('range', { low: 36, high: 96 }))
   $effect(() => saveSettings('range', range))
   $effect(applyTheme)
+
+  // With a real keyboard, the one on screen only takes up room during exercises.
+  const showKeys = $derived(!app.running || !app.midi.devices.length)
 
   // Range detection: null when idle, otherwise the keys pressed so far.
   let detecting = $state<number[] | null>(null)
@@ -49,11 +53,16 @@
 </script>
 
 <main>
+  {#if !app.running}
   <header>
     <div>
-      {#if current}<button onclick={() => go('home')}>← Menu</button>{/if}
+      {#if view === 'advanced'}
+        <button onclick={() => go('home')}>← Back</button>
+      {:else if current}
+        <button onclick={() => go('advanced')}>← Menu</button>
+      {/if}
     </div>
-    <h1>{current?.name ?? 'Piano Trainer'}</h1>
+    <h1>{current?.name ?? (view === 'advanced' ? 'Advanced' : 'Piano Trainer')}</h1>
     <div class="tools">
       <button onclick={() => (theme.dark = !theme.dark)}>{theme.dark ? 'Light' : 'Dark'}</button>
     </div>
@@ -73,6 +82,7 @@
       {detecting ? 'Cancel' : 'Set keyboard range'}
     </button>
   </div>
+  {/if}
 
   {#if app.saveError}<p class="error">Your data could not be saved in this browser.</p>{/if}
 
@@ -80,6 +90,8 @@
     <!-- The exercise is closed meanwhile, so these two keys are not judged. -->
     <p class="hint">Press the {detecting.length ? 'other end' : 'lowest key'} of your keyboard.</p>
   {:else if view === 'home'}
+    <Coach low={range.low} high={range.high} advanced={() => go('advanced')} />
+  {:else if view === 'advanced'}
     <div class="menu">
       {#each VIEWS as v (v.id)}
         <button class="card" onclick={() => go(v.id)}>
@@ -103,7 +115,7 @@
     <Progress />
   {/if}
 
-  {#if needsKeys || detecting}
+  {#if ((needsKeys || view === 'home') && app.running && showKeys) || (needsKeys && showKeys) || detecting}
     <Keyboard low={range.low} high={range.high} {held} onNote={(n, on, t) => emit(n, on, t, 'screen')} />
   {/if}
 </main>

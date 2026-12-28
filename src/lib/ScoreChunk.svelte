@@ -30,7 +30,9 @@
     renderer.resize(width, HEIGHT)
     const context = renderer.getContext()
     for (const [row, clef] of (['treble', 'bass'] as const).entries()) {
-      const stave = new Stave(0, 40 + row * 110, width)
+      // The first chunk's lines reach back to the clefs.
+      const back = first === 0 ? 400 : 0
+      const stave = new Stave(-back, 40 + row * 110, width + back)
       stave.setBegBarType(Barline.type.NONE).setEndBarType(Barline.type.NONE)
       stave.setContext(context).draw()
       bars.forEach((bar, b) => {

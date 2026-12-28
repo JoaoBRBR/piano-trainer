@@ -1,4 +1,4 @@
-import { above, noteName, pick, pitchClass, type Pitch, type Random } from './music'
+import { above, noteName, pickWeighted, pitchClass, type Pitch, type Random } from './music'
 import { rootFromName } from './scales'
 
 interface ChordType {
@@ -66,7 +66,12 @@ export interface ChordOptions {
   blackRoots: boolean
 }
 
-export function randomChord(o: ChordOptions, previous?: string, random: Random = Math.random): Chord {
+export function randomChord(
+  o: ChordOptions,
+  previous?: string,
+  random: Random = Math.random,
+  weight: (description: string) => number = () => 1,
+): Chord {
   const set = CHORD_SETS.find((s) => s.id === o.set) ?? CHORD_SETS[0]
   const roots = o.blackRoots ? ALL_ROOTS : NATURAL_ROOTS
   const all = set.types.flatMap((t) =>
@@ -75,7 +80,7 @@ export function randomChord(o: ChordOptions, previous?: string, random: Random =
     ),
   )
   const others = all.filter((c) => c.description !== previous)
-  return pick(others, random)
+  return pickWeighted(others, (c) => weight(c.description), random)
 }
 
 /**

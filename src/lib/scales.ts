@@ -1,4 +1,4 @@
-import { above, keyName, noteName, pick, pitch, type Letter, type Pitch, type Random } from './music'
+import { above, keyName, noteName, pickWeighted, pitch, type Letter, type Pitch, type Random } from './music'
 
 export type Quality = 'major' | 'minor'
 export type MinorType = 'natural' | 'harmonic' | 'melodic'
@@ -47,12 +47,17 @@ export interface ScaleOptions {
   maxAccidentals: number
 }
 
-export function randomScale(o: ScaleOptions, previous?: string, random: Random = Math.random): Scale {
+export function randomScale(
+  o: ScaleOptions,
+  previous?: string,
+  random: Random = Math.random,
+  weight: (name: string) => number = () => 1,
+): Scale {
   const all = o.qualities.flatMap((quality) =>
     Array.from({ length: o.maxAccidentals * 2 + 1 }, (_, i) =>
       makeScale(i - o.maxAccidentals, quality, o.minor, o.upAndDown),
     ),
   )
   const others = all.filter((s) => s.name !== previous)
-  return pick(others.length ? others : all, random)
+  return pickWeighted(others.length ? others : all, (s) => weight(s.name), random)
 }

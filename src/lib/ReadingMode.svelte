@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
-  import { listen, loadSettings, record, saveSettings, type Source } from './input.svelte'
+  import { onMount, untrack } from 'svelte'
+  import type { Outcome, ReadingStage } from './coach'
+  import { app, listen, loadSettings, record, saveSettings, type Source } from './input.svelte'
   import { createMetronome } from './metronome'
   import { KEY_SIGNATURES, label, spell } from './music'
   import { LEVELS, makePhrase, steps, type Bar, type ClefChoice } from './reading'
@@ -8,20 +9,37 @@
   import { percent } from './stats'
   import { findHit, hitWindow, nextLevel } from './timing'
 
-  let { low, high }: { low: number; high: number } = $props()
+  /** A round chosen by the coach, instead of the player's own settings. */
+  export interface GuidedReading {
+    stage: ReadingStage
+    weight: (item: string) => number
+    done: (outcomes: Outcome[], stopped?: boolean) => void
+  }
 
+  let { low, high, guided }: { low: number; high: number; guided?: GuidedReading } = $props()
+  // The coach's round is fixed for as long as this screen lives.
+  const coach = untrack(() => guided)
+
+
+  const defaults = {
+    level: 1,
+    clef: 'both' as ClefChoice,
+    fifths: 0,
+    pace: 'wait' as 'wait' | 'time',
+    length: 'piece' as 'piece' | 'endless',
+    bpm: 60,
+    click: true,
+  }
   const settings = $state(
-    loadSettings('reading', {
-      level: 1,
-      clef: 'both' as ClefChoice,
-      fifths: 0,
-      pace: 'wait' as 'wait' | 'time',
-      length: 'piece' as 'piece' | 'endless',
-      bpm: 60,
-      click: true,
-    }),
+    untrack(() =>
+      guided
+        ? { ...defaults, level: guided.stage.level, fifths: guided.stage.fifths }
+        : loadSettings('reading', defaults),
+    ),
   )
-  $effect(() => saveSettings('reading', settings))
+  $effect(() => {
+    if (!coach) saveSettings('reading', settings)
+  })
 
   const PIECE_BARS = 8
   const COUNT_IN = 4
@@ -36,7 +54,9 @@
   let beat = $state(0)
   /** Results by "step:clef". */
   let done = $state<Record<string, 'right' | 'flawed' | 'missed'>>({})
-  let flawed: Record<string, true> = {}
+  /** Wrong keys pressed for each note. */
+  let flawed: Record<string, number> = {}
+  let outcomes: Outcome[] = []
   let message = $state('')
   let score = $state({ right: 0, all: 0 })
   let offsets: number[] = []
@@ -46,13 +66,14 @@
   let zero = 0
   let nextClick = 0
   let frame = 0
+  let timer: number | undefined
   let metronome: ReturnType<typeof createMetronome> | null = null
 
   const moments = $derived(steps(bars))
   const timed = $derived(settings.pace === 'time')
 
   const phrase = (count: number) =>
-    makePhrase({ ...settings, level, low, high, bars: count, after: bars.at(-1) })
+    makePhrase({ ...settings, level, low, high, bars: count, after: bars.at(-1), weight: coach?.weight })
 
   function start() {
     halt()
@@ -62,6 +83,7 @@
     at = 0
     done = {}
     flawed = {}
+    outcomes = []
     score = { right: 0, all: 0 }
     offsets = []
     blocks = 0
@@ -94,6 +116,14 @@
     beat = 0
   }
 
+  function stop() {
+    if (coach) {
+      halt()
+      coach.done(outcomes, true)
+    } else if (score.all) finish('Stopped.')
+    else reset()
+  }
+
   function finish(reason: string) {
     halt()
     const mean = offsets.reduce((sum, o) => sum + o, 0) / (offsets.length || 1)
@@ -104,7 +134,9 @@
   function resolve(step: number, clef: 'treble' | 'bass', correct: boolean, source: Source, ms: number | null, offset?: number) {
     const note = moments[step].notes.find((n) => n.clef === clef)!
     done[`${step}:${clef}`] = offset === undefined && ms === null ? 'missed' : correct ? 'right' : 'flawed'
-    record({ source, mode: 'reading', item: `${label(note.pitch)} ${clef}`, correct, ms, offset })
+    const item = `${label(note.pitch)} ${clef}`
+    record({ source, mode: 'reading', item, correct, ms, offset })
+    outcomes.push({ mode: 'reading', item, correct, ms, pitches: [note.pitch], clef })
     score.all++
     if (correct) score.right++
   }
@@ -127,6 +159,7 @@
       if (current >= bars.length - 6) bars.push(...phrase(4))
     } else if (at >= moments.length) {
       finish('Piece finished!')
+      if (coach) timer = window.setTimeout(() => coach.done(outcomes), 900)
     }
   }
 
@@ -156,8 +189,12 @@
     if (!waiting.length) return
     // Blame the hand whose note is closest to the key pressed.
     const near = waiting.reduce((a, b) => (Math.abs(b.pitch.midi - midi) < Math.abs(a.pitch.midi - midi) ? b : a))
-    flawed[`${step}:${near.clef}`] = true
-    message = `You played ${label(spell(midi, settings.fifths))}`
+    const id = `${step}:${near.clef}`
+    flawed[id] = (flawed[id] ?? 0) + 1
+    // After a few tries, say what the note is so nobody stays stuck.
+    message = flawed[id] >= 3
+      ? `This one is ${waiting.map((n) => label(n.pitch)).join(' and ')}`
+      : `You played ${label(spell(midi, settings.fifths))}`
   }
 
   function press(midi: number, time: number, source: Source) {
@@ -193,7 +230,14 @@
     }
   }
 
+  $effect(() => {
+    // A coach's round stays clean until its results take over.
+    app.running = running || coach !== undefined
+    return () => void (app.running = false)
+  })
+
   onMount(() => {
+    if (coach) start()
     const unlisten = listen((midi, on, time, source) => on && press(midi, time, source))
     // A hidden page stops animating, which would count every note as missed.
     const hidden = () => document.hidden && running && timed && finish('Stopped while the page was hidden.')
@@ -201,6 +245,7 @@
     return () => {
       unlisten()
       document.removeEventListener('visibilitychange', hidden)
+      clearTimeout(timer)
       halt()
     }
   })
@@ -220,6 +265,7 @@
   })
 </script>
 
+{#if !running && !coach}
 <div class="controls" onchange={reset}>
   <fieldset>
     <label class="choice"><input type="radio" bind:group={settings.pace} value="wait" /> Wait for me</label>
@@ -255,6 +301,7 @@
     <label><input type="checkbox" bind:checked={settings.click} /> Metronome</label>
   {/if}
 </div>
+{/if}
 
 <p class="hint">
   {#if running}
@@ -265,7 +312,9 @@
       {message || (timed ? 'Play as the notes reach the line.' : 'Play the blue notes.')}
       {#if score.all}· {percent(score.right / score.all)} right{/if}
     {/if}
-    <button onclick={() => (score.all ? finish('Stopped.') : reset())}>Stop</button>
+    <button onclick={stop}>Stop</button>
+  {:else if coach}
+    {message}
   {:else}
     {message || LEVELS.find((l) => l.id === settings.level)?.description}
     <button class="primary" onclick={start}>{message ? 'Play again' : 'Start'}</button>

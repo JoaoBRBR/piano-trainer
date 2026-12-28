@@ -90,3 +90,10 @@ export type Random = () => number
 export function pick<T>(items: T[], random: Random = Math.random): T {
   return items[Math.floor(random() * items.length)]
 }
+
+/** Picks more often the items with a larger weight. */
+export function pickWeighted<T>(items: T[], weight: (item: T) => number, random: Random = Math.random): T {
+  const weights = items.map(weight)
+  let left = random() * weights.reduce((sum, w) => sum + w, 0)
+  return items[weights.findIndex((w) => (left -= w) < 0)] ?? items[items.length - 1]
+}
