@@ -81,8 +81,9 @@
     }
     const svg = host.querySelector('svg')!
     svg.setAttribute('viewBox', `0 0 ${width} ${HEIGHT}`)
-    svg.style.width = '100%'
-    svg.style.height = '100%'
+    // VexFlow gives its container a fixed size, so it gets one of its own to resize.
+    host.style.width = host.style.height = '100%'
+    svg.style.width = svg.style.height = '100%'
   }
 
   $effect(() => {
@@ -93,17 +94,16 @@
 </script>
 
 <div
-  class="staff"
-  bind:this={host}
-  style:max-width="{width * 1.5}px"
+  class="staff paper"
+  style:max-width="{width * 1.3}px"
   style:aspect-ratio="{width} / {HEIGHT}"
-></div>
+>
+  <div bind:this={host}></div>
+</div>
 
 <style>
   .staff {
     width: 100%;
     margin: 0 auto;
-    background: #fff;
-    border-radius: 12px;
   }
 </style>

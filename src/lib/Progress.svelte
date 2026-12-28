@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { db } from './db'
   import { app } from './input.svelte'
-  import { percent, seconds, summarize, weakest, type Attempt, type Mode } from './stats'
+  import { percent, seconds, summarize, timing, weakest, type Attempt, type Mode } from './stats'
 
   const SECTIONS: { mode: Mode; name: string; unit: string }[] = [
     { mode: 'reading', name: 'Sheet reading', unit: 'notes' },
@@ -40,6 +40,12 @@
       {seconds(summarize(attempts).avgMs)} average
       ({attempts[0].source === 'midi' ? 'MIDI keyboard' : 'on-screen keys'})
     </p>
+    {const beat = $derived(timing(attempts))}
+    {#if beat}
+      <p class="hint">
+        In time mode: {beat.off} ms from the beat on average, tending {beat.lean < 0 ? 'early' : 'late'} by {Math.abs(beat.lean)} ms.
+      </p>
+    {/if}
     <table>
       <thead><tr><th>Weakest</th><th>Tries</th><th>Right</th><th>Average</th></tr></thead>
       <tbody>

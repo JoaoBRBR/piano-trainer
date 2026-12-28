@@ -42,7 +42,7 @@
     if (solved) {
       // Wait for the hand to lift, so old keys don't count for the next chord.
       clearTimeout(timer)
-      if (!held.size) timer = setTimeout(next, 500)
+      if (!held.size) timer = window.setTimeout(next, 500)
       return
     }
     if (!on) return

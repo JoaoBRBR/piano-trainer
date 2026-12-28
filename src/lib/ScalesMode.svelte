@@ -57,7 +57,7 @@
     message = ''
     if (at === scale.notes.length) {
       record({ source, mode: 'scales', item: scale.name, correct: !failed, ms: time - startedAt })
-      timer = setTimeout(next, 1500)
+      timer = window.setTimeout(next, 1500)
     }
   }
 

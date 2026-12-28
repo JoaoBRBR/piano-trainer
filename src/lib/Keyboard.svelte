@@ -56,7 +56,7 @@
 <style>
   .keyboard {
     position: relative;
-    height: 170px;
+    height: 140px;
     width: 100%;
     touch-action: none;
     user-select: none;

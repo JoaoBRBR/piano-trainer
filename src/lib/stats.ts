@@ -8,7 +8,10 @@ export interface Attempt {
   /** What was asked, such as "E4 treble", "F♯ minor" or "C major, 1st inversion". */
   item: string
   correct: boolean
-  ms: number
+  /** Reaction time, or null when playing in time. */
+  ms: number | null
+  /** How late the key was in time mode. Negative means early. */
+  offset?: number
 }
 
 /** Answers slower than this mean the player walked away, so they are not timed. */
@@ -22,7 +25,7 @@ export interface Summary {
 
 export function summarize(attempts: Attempt[]): Summary {
   const right = attempts.filter((a) => a.correct)
-  const timed = right.filter((a) => a.ms < IDLE_MS)
+  const timed = right.filter((a): a is Attempt & { ms: number } => a.ms !== null && a.ms < IDLE_MS)
   return {
     count: attempts.length,
     accuracy: attempts.length ? right.length / attempts.length : 0,
@@ -38,6 +41,14 @@ export function weakest(attempts: Attempt[], limit = 8): (Summary & { item: stri
     .map(([item, group]) => ({ item, ...summarize(group) }))
     .sort((a, b) => a.accuracy - b.accuracy || (b.avgMs ?? 0) - (a.avgMs ?? 0))
     .slice(0, limit)
+}
+
+/** Average distance from the beat, and whether the player tends to rush or drag. */
+export function timing(attempts: Attempt[]) {
+  const offsets = attempts.flatMap((a) => (a.offset === undefined ? [] : [a.offset]))
+  if (!offsets.length) return null
+  const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length
+  return { off: Math.round(mean(offsets.map(Math.abs))), lean: Math.round(mean(offsets)) }
 }
 
 export const percent = (x: number) => `${Math.round(x * 100)}%`

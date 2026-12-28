@@ -91,6 +91,8 @@ export interface PhraseOptions {
   low: number
   high: number
   bars?: number
+  /** Bar the phrase continues from, so the hands don't jump. */
+  after?: Bar
 }
 
 export function makePhrase(o: PhraseOptions, random: Random = Math.random): Bar[] {
@@ -98,7 +100,9 @@ export function makePhrase(o: PhraseOptions, random: Random = Math.random): Bar[
   const clefs: Clef[] = o.clef === 'both' ? ['treble', 'bass'] : [o.clef]
   const hands = clefs.map((clef) => {
     const rule = level.hands[clef]
-    return { clef, rule, notes: ladder(clef, o.fifths, rule, o.low, o.high), at: -1 }
+    const notes = ladder(clef, o.fifths, rule, o.low, o.high)
+    const last = o.after?.[clef]?.at(-1)?.notes[0]
+    return { clef, rule, notes, at: notes.findIndex((n) => n.midi === last?.midi) }
   })
 
   return Array.from({ length: o.bars ?? 4 }, () => {
@@ -119,6 +123,8 @@ export function makePhrase(o: PhraseOptions, random: Random = Math.random): Bar[
 }
 
 export interface Step {
+  /** Beats from the start of the phrase. */
+  beat: number
   notes: { pitch: Pitch; clef: Clef; bar: number; index: number }[]
 }
 
@@ -129,7 +135,7 @@ export function steps(phrase: Bar[]): Step[] {
     for (const clef of ['treble', 'bass'] as const) {
       let beat = 0
       bar[clef]?.forEach((event, index) => {
-        const step = onsets.get(beat) ?? { notes: [] }
+        const step = onsets.get(beat) ?? { beat: barNumber * 4 + beat, notes: [] }
         step.notes.push(...event.notes.map((p) => ({ pitch: p, clef, bar: barNumber, index })))
         onsets.set(beat, step)
         beat += BEATS[event.duration]
