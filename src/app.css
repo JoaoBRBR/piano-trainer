@@ -35,3 +35,6 @@ button.active, button.primary { background: #3b6fd4; border-color: #3b6fd4; }
 .error { color: #ff8a80; text-align: center; }
 table { margin: 0 auto; border-collapse: collapse; }
 th, td { padding: 6px 14px; border-bottom: 1px solid #444; text-align: left; }
+button:disabled { opacity: 0.4; cursor: default; }
+.chord { font-size: 1.6rem; margin-right: 8px; }
+.status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

@@ -1,6 +1,6 @@
 # Piano Trainer
 
-Practise reading sheet music with a MIDI keyboard. Runs in the browser, with no server: progress is stored on the device.
+Practise sheet reading, scales and chords with a MIDI keyboard. Runs in the browser, with no server: progress is stored on the device.
 
 ## Run
 
