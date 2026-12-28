@@ -39,7 +39,16 @@
     detecting = null
   }
 
+  // Playing on a MIDI keyboard doesn't touch the screen, so keep a tablet from sleeping.
+  $effect(() => {
+    if (!app.running) return
+    const lock = navigator.wakeLock?.request('screen').catch(() => null)
+    return () => void lock?.then((l) => l?.release())
+  })
+
   onMount(() => {
+    // Ask the browser not to clear progress and imported music when space runs low.
+    void navigator.storage?.persist?.()
     void connect()
     return listen((note, on) => {
       if (!on || !detecting) return
